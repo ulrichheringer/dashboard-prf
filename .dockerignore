@@ -1,0 +1,18 @@
+# Ignora a pasta de dependências do Node
+node_modules
+
+# Ignora o atalho de storage do Laravel
+/public/storage
+
+# Arquivos de log e cache do Laravel
+/storage/*.log
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+
+# Arquivos do Docker Compose
+docker-compose.yml
+
+# Arquivos do Git
+.git
+.gitignore

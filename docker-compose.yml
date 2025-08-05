@@ -1,0 +1,18 @@
+services:
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        container_name: controle-pm-app
+        restart: unless-stopped
+        ports:
+            - "8000:80"
+        #volumes:
+            #- .:/var/www/html
+        # 👇 ADICIONE ESTE BLOCO DE CÓDIGO 👇
+        #environment:
+        #    - APP_NAME="Controle PM"
+        #    - APP_ENV=production
+        #    - APP_DEBUG=false
+        #    - APP_URL=http://localhost:8000
+        #    - DB_CONNECTION=sqlite

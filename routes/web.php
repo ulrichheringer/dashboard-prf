@@ -4,10 +4,15 @@ use App\Http\Controllers\Interno\AbsenceController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Interno\AprovacaoController;
 use App\Http\Controllers\Interno\MembroController;
+use App\Http\Controllers\Interno\NovoMembroController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', function () {
+    if(Auth::check()) {
+        // Se o usuário já está autenticado, redireciona para o dashboard
+        return redirect()->route('dashboard');
+    }
     return Inertia::render('Welcome');
 })->name('home');
 
@@ -27,6 +32,14 @@ Route::middleware(['auth', 'check.internal.role'])->prefix('painel-interno')->na
     Route::get('/', function () {
         return redirect()->route('interno.membros.index');
     });
+
+    // routes/web.php (dentro do grupo 'painel-interno')
+
+// Rota para MOSTRAR o formulário de cadastro de novo membro
+    Route::get('/membros/novo', [NovoMembroController::class, 'create'])->name('membros.create');
+
+// Rota para SALVAR o novo membro no banco de dados
+    Route::post('/membros', [NovoMembroController::class, 'store'])->name('membros.store');
 
     // Rota principal do painel: a lista de membros
     Route::get('/membros', [MembroController::class, 'index'])->name('membros.index');
