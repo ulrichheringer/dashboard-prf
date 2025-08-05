@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -49,6 +50,28 @@ class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
+
+
+    public function getRequiredPrintsByRank
+    (): int
+    {
+        // Usamos o 'match' do PHP 8, que é uma versão mais limpa do 'switch'.
+        return match ($this->rank) {
+            'Coronel', 'Tenente-Coronel', 'Major' => 0, // R5 e R4 (exemplo) não precisam
+            'Capitão', 'Tenente', 'Sub-Tenente' => 3, // R3
+            '1º Sargento', '2º Sargento', '3º Sargento' => 5, // R2
+            'Cabo', 'Soldado' => 6, // R1
+            'Aluno Soldado' => 7, // R1 (meta diferente)
+            default => 0,
+        };
+    }
+
+    protected function requiredPrints(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->getRequiredPrintsByRank(),
+        );
+    }
 
     /**
      * The attributes that are mass assignable.

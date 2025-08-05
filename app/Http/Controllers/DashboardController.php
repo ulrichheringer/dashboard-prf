@@ -2,76 +2,71 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DailyGoal;
+use App\Models\Submission;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
-use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
-    /**
-     * Retorna a meta de prints diários com base no cargo.
-     */
-    private function getRequiredPrintsByRank(string $rank): int
-    {
-        // Usamos o 'match' do PHP 8, que é uma versão mais limpa do 'switch'.
-        return match ($rank) {
-            'Coronel', 'Tenente-Coronel', 'Major' => 0, // R5 e R4 (exemplo) não precisam
-            'Capitão', 'Tenente', 'Sub-Tenente' => 3, // R3
-            '1º Sargento', '2º Sargento', '3º Sargento' => 5, // R2
-            'Cabo', 'Soldado' => 6, // R1
-            'Aluno Soldado' => 7, // R1 (meta diferente)
-            default => 0,
-        };
-    }
-
-    /**
-     * Exibe a dashboard pessoal do usuário.
-     */
     public function index(): Response
     {
         $user = Auth::user();
-        $startOfWeek = Carbon::now()->startOfWeek(Carbon::MONDAY);
-        $endOfWeek = Carbon::now()->endOfWeek(Carbon::SUNDAY);
+        $startOfWeek = Carbon::now()->startOfWeek(CarbonInterface::MONDAY);
+        $todayString = Carbon::today()->toDateString();
 
-        // 1. Buscar as metas e a contagem de prints aprovados da semana em uma única consulta.
-        $weeklyDataFromDb = DB::table('daily_goals')
-            ->leftJoin(DB::raw('(SELECT DATE(created_at) as submission_date, user_id, COUNT(*) as approved_count
-                                FROM submissions
-                                WHERE status = "Aprovada" AND deleted_at IS NULL
-                                GROUP BY submission_date, user_id) as subs'), function ($join) {
-                $join->on('daily_goals.date', '=', 'subs.submission_date')
-                    ->on('daily_goals.user_id', '=', 'subs.user_id');
-            })
-            ->where('daily_goals.user_id', $user->id)
-            ->whereBetween('daily_goals.date', [$startOfWeek, $endOfWeek])
-            ->select('daily_goals.date', 'daily_goals.status', 'subs.approved_count')
-            ->get()
-            ->keyBy('date'); // Transforma a coleção em um array associativo pela data.
+        $weeklyGoalsData = [];
+        $requiredPrints = $user->required_prints;
 
-        // 2. Montar a estrutura final dos 7 dias da semana.
-        $weeklyGoals = [];
-        $requiredPrints = $this->getRequiredPrintsByRank($user->rank);
-
+        // Loop para cada dia da semana, fazendo consultas simples e diretas
         for ($i = 0; $i < 7; $i++) {
             $currentDay = $startOfWeek->copy()->addDays($i);
-            $currentDateString = $currentDay->format('Y-m-d');
-            $goalForDay = $weeklyDataFromDb->get($currentDateString);
+            $currentDateString = $currentDay->toDateString();
 
-            $weeklyGoals[] = [
-                'dayName' => $currentDay->translatedFormat('D'), // ex: Seg, Ter
+            // CONTA apenas os prints APROVADOS para o dia
+            $approvedCount = Submission::where('user_id', $user->id)
+                ->where('status', 'Aprovada')
+                ->whereDate('created_at', $currentDay)
+                ->count();
+
+            // =================================================================
+            // LÓGICA DE CÁLCULO DE STATUS EM TEMPO REAL
+            // =================================================================
+            $status = 'Pendente'; // Começa como pendente por padrão
+
+            if ($requiredPrints > 0) {
+                if ($approvedCount >= $requiredPrints) {
+                    $status = 'Batida';
+                }
+            } else {
+                $status = '-'; // Se não há meta, o status é neutro
+            }
+
+            // Pega o status do banco APENAS se for 'Ausente' ou 'Não Batida', que são definitivos
+            $finalStatus = DailyGoal::where('user_id', $user->id)
+                ->where('date', $currentDateString)
+                ->whereIn('status', ['Ausente', 'Não Batida'])
+                ->value('status');
+
+            // Se encontrou um status definitivo, usa ele. Senão, usa o que calculamos.
+            $status = $finalStatus ?? $status;
+
+
+            $weeklyGoalsData[] = [
+                'dayName' => $currentDay->translatedFormat('D'),
                 'date' => $currentDay->format('d/m'),
-                'status' => $goalForDay->status ?? 'Pendente',
+                'status' => $status,
                 'required' => $requiredPrints,
-                'approved' => (int) ($goalForDay->approved_count ?? 0),
+                'approved' => $approvedCount,
             ];
         }
 
-        // 3. Buscar estatísticas gerais.
-        $totalApprovedSubmissions = DB::table('submissions')
-            ->where('user_id', $user->id)
+        // Busca estatísticas gerais (apenas aprovadas)
+        $totalApprovedSubmissions = Submission::where('user_id', $user->id)
             ->where('status', 'Aprovada')
             ->count();
 
@@ -80,9 +75,8 @@ class DashboardController extends Controller
             'rank' => $user->rank,
         ];
 
-        // 4. Retornar a view do Inertia com os dados processados.
         return Inertia::render('Dashboard2', [
-            'weeklyGoals' => $weeklyGoals,
+            'weeklyGoals' => $weeklyGoalsData,
             'overallStats' => $overallStats,
         ]);
     }

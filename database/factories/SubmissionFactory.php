@@ -13,7 +13,7 @@ class SubmissionFactory extends Factory
             'user_id' => User::factory(),
             'action_type_id' => 1, // Assume que o ActionType com ID 1 existe
             'file_path' => 'prints/placeholder.jpg',
-            'status' => 'Aprovada',
+            'status' => 'Pendente',
         ];
     }
 }
