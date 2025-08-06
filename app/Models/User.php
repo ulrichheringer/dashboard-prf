@@ -57,11 +57,12 @@ class User extends Authenticatable
     {
         // Usamos o 'match' do PHP 8, que é uma versão mais limpa do 'switch'.
         return match ($this->rank) {
-            'Coronel', 'Tenente-Coronel', 'Major' => 0, // R5 e R4 (exemplo) não precisam
-            'Capitão', 'Tenente', 'Sub-Tenente' => 3, // R3
-            '1º Sargento', '2º Sargento', '3º Sargento' => 5, // R2
-            'Cabo', 'Soldado' => 6, // R1
-            'Aluno Soldado' => 7, // R1 (meta diferente)
+            'Diretor', 'Delegado Geral', 'Delegado' => 0, // Alto comando, sem meta
+            'Capitão', 'Tenente', 'Sub-Tenente' => 3,
+            'Aspirante I', 'Aspirante II' => 4,
+            'Aspirante III' => 5,
+            'Agente de Patrulha', 'Oficial de Trânsito' => 6,
+            'Agente Estagiário' => 7, // Cargo inicial, meta mais alta
             default => 0,
         };
     }

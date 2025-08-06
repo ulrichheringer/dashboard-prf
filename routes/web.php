@@ -37,6 +37,11 @@ Route::middleware(['auth', 'check.internal.role'])->prefix('painel-interno')->na
 
 // Rota para MOSTRAR o formulário de cadastro de novo membro
     Route::get('/membros/novo', [NovoMembroController::class, 'create'])->name('membros.create');
+    Route::get('/membros/{user}/edit', [MembroController::class, 'edit'])->name('membros.edit');
+// Rota para ATUALIZAR os dados de um membro
+    Route::patch('/membros/{user}', [MembroController::class, 'update'])->name('membros.update');
+// Rota para DELETAR um membro
+    Route::delete('/membros/{user}', [MembroController::class, 'destroy'])->name('membros.destroy');
 
 // Rota para SALVAR o novo membro no banco de dados
     Route::post('/membros', [NovoMembroController::class, 'store'])->name('membros.store');

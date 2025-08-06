@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Absence;
 use App\Models\DailyGoal;
 use App\Models\Submission;
 use Carbon\Carbon;
@@ -22,39 +23,41 @@ class DashboardController extends Controller
         $weeklyGoalsData = [];
         $requiredPrints = $user->required_prints;
 
-        // Loop para cada dia da semana, fazendo consultas simples e diretas
         for ($i = 0; $i < 7; $i++) {
             $currentDay = $startOfWeek->copy()->addDays($i);
             $currentDateString = $currentDay->toDateString();
+            $status = 'Pendente'; // Status padrão
+            // para dias futuros
 
-            // CONTA apenas os prints APROVADOS para o dia
+            // Verifica primeiro por ausência, pois ela tem prioridade.
+            $isAbsent = Absence::where('user_id', $user->id)
+                ->where('status', 'Aprovada')
+                ->whereDate('start_date', '<=', $currentDay)
+                ->whereDate('end_date', '>=', $currentDay)
+                ->exists();
+
+            // Conta os prints aprovados para o dia.
             $approvedCount = Submission::where('user_id', $user->id)
                 ->where('status', 'Aprovada')
                 ->whereDate('created_at', $currentDay)
                 ->count();
 
-            // =================================================================
-            // LÓGICA DE CÁLCULO DE STATUS EM TEMPO REAL
-            // =================================================================
-            $status = 'Pendente'; // Começa como pendente por padrão
-
-            if ($requiredPrints > 0) {
-                if ($approvedCount >= $requiredPrints) {
-                    $status = 'Batida';
-                }
+            if ($isAbsent) {
+                $status = 'Ausente';
             } else {
-                $status = '-'; // Se não há meta, o status é neutro
+                // Só calcula o status se o membro tiver uma meta a cumprir.
+                if ($requiredPrints > 0) {
+                    // CASO 1: O dia já terminou (está no passado)
+                    if ($currentDateString < $todayString) {
+                        $status = ($approvedCount >= $requiredPrints) ? 'Batida' : 'Não Batida';
+                    }
+                    // CASO 2: O dia é hoje
+                    elseif ($currentDateString == $todayString) {
+                        $status = ($approvedCount >= $requiredPrints) ? 'Batida' : 'Pendente';
+                    }
+                    // CASO 3: O dia é no futuro (o status continua como '-')
+                }
             }
-
-            // Pega o status do banco APENAS se for 'Ausente' ou 'Não Batida', que são definitivos
-            $finalStatus = DailyGoal::where('user_id', $user->id)
-                ->where('date', $currentDateString)
-                ->whereIn('status', ['Ausente', 'Não Batida'])
-                ->value('status');
-
-            // Se encontrou um status definitivo, usa ele. Senão, usa o que calculamos.
-            $status = $finalStatus ?? $status;
-
 
             $weeklyGoalsData[] = [
                 'dayName' => $currentDay->translatedFormat('D'),
@@ -65,7 +68,7 @@ class DashboardController extends Controller
             ];
         }
 
-        // Busca estatísticas gerais (apenas aprovadas)
+        // Busca as estatísticas gerais (total de prints aprovados).
         $totalApprovedSubmissions = Submission::where('user_id', $user->id)
             ->where('status', 'Aprovada')
             ->count();

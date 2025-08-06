@@ -7,8 +7,10 @@ services:
         restart: unless-stopped
         ports:
             - "8000:80"
-        #volumes:
-            #- .:/var/www/html
+        volumes:
+            - .:/var/www/html
+                - /var/www/html/vendor
+                - /var/www/html/node_modules
         # 👇 ADICIONE ESTE BLOCO DE CÓDIGO 👇
         #environment:
         #    - APP_NAME="Controle PM"

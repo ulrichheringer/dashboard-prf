@@ -9,9 +9,13 @@ touch /var/www/html/database/database.sqlite
 # Dá a permissão correta para o servidor web escrever no arquivo.
 chown www-data:www-data /var/www/html/database/database.sqlite
 
-php artisan storage:link
+[ -L public/storage ] || php artisan storage:link
+
 
 # Roda as migrations do banco de dados.
+if [ ! -f database/migrations/*create_jobs_table*.php ]; then
+    php artisan queue:table || true
+fi
 php artisan migrate --force
 
 php artisan view:clear
